@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.head_ref && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    name: PR title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check Korean commit prefix convention
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          title = os.environ["PR_TITLE"]
+          if not (re.fullmatch(r"(feat|fix|design|refactor|docs|test|chore): \S[^\r\n]*", title) and re.search(r"[가-힣]", title)):
+              sys.exit("Use an approved prefix and a short Korean title, e.g. fix: 모바일 메뉴 닫기")
+          PY
+  quality:
+    name: Quality checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+      - name: Install pinned dependencies
+        run: node .yarn/releases/yarn-4.19.0.cjs install --immutable
+      - name: Types
+        run: node .yarn/releases/yarn-4.19.0.cjs typecheck
+      - name: Lint
+        run: node .yarn/releases/yarn-4.19.0.cjs lint
+      - name: Unit tests
+        run: node .yarn/releases/yarn-4.19.0.cjs test
+      - name: Production build
+        run: node .yarn/releases/yarn-4.19.0.cjs build
+      - name: Install Chromium
+        run: node .yarn/releases/yarn-4.19.0.cjs exec playwright install --with-deps chromium
+      - name: Browser flows
+        run: node .yarn/releases/yarn-4.19.0.cjs test:browser
+      - name: Attach browser failure traces
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
