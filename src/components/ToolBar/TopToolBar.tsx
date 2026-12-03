@@ -133,6 +133,7 @@ export default function TopToolBar({ grid, toggleGrid }: { grid: boolean; toggle
   function closeOnEscape(event: React.KeyboardEvent) {
     if (event.key !== 'Escape') return
     event.stopPropagation()
+    gesture('cancel')
     if (colorKey) {
       setColorKey(null)
       colorTrigger.current?.focus()

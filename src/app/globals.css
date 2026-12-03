@@ -527,6 +527,9 @@ button:disabled {
   background: white;
   font-size: 13px;
 }
+.storage-notice .tool-button {
+  margin-top: 6px;
+}
 .history-controls {
   display: flex;
   gap: 2px;

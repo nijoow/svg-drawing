@@ -1,6 +1,6 @@
 import type { Drawing, Vertex } from '@/types/type'
 
-const key = 'nijoow-drawing.canvas.v1'
+export const canvasStorageKey = 'nijoow-drawing.canvas.v1'
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 const color = (value: unknown) => typeof value === 'string' && /^(#[\da-f]{6}|transparent|none)$/i.test(value)
@@ -53,9 +53,9 @@ function drawing(value: unknown): value is Drawing {
   })
 }
 
-export function loadCanvas(storage: Storage): Drawing[] | null {
-  const raw = storage.getItem(key)
-  if (raw === null) return null
+export function readCanvasSnapshot(storage: Pick<Storage, 'getItem'>) {
+  const raw = storage.getItem(canvasStorageKey)
+  if (raw === null) return { raw, drawings: null }
   const data: unknown = JSON.parse(raw)
   if (
     !record(data) ||
@@ -65,9 +65,18 @@ export function loadCanvas(storage: Storage): Drawing[] | null {
     new Set(data.drawings.map((item) => item.id)).size !== data.drawings.length
   )
     throw new Error('저장한 그림 형식을 읽을 수 없습니다.')
-  return data.drawings
+  return { raw, drawings: data.drawings }
 }
 
-export function saveCanvas(storage: Storage, drawings: Drawing[]) {
-  storage.setItem(key, JSON.stringify({ version: 1, drawings }))
+// Call inside the same-origin canvas lock. The expected snapshot is the exact
+// value this tab loaded or last wrote, including the initially empty case.
+export function saveCanvasIfUnchanged(
+  storage: Pick<Storage, 'getItem' | 'setItem'>,
+  expected: string | null,
+  drawings: Drawing[],
+) {
+  if (storage.getItem(canvasStorageKey) !== expected) return null
+  const raw = JSON.stringify({ version: 1, drawings })
+  storage.setItem(canvasStorageKey, raw)
+  return raw
 }

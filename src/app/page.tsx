@@ -26,6 +26,7 @@ import VertexHandler from '@/components/Handler/VertexHandler'
 import { bezierCommand, getSvgInformationFromPath } from '@/utils/getInformationFromSplinePaths'
 import useCanvasStorage from '@/hooks/useCanvasStorage'
 import { pathData } from '@/utils/pathGeometry'
+import { downloadCanvasSvg } from '@/utils/downloadCanvasSvg'
 
 const defaultPoint = {
   startX: undefined,
@@ -52,6 +53,7 @@ export default function Home() {
   const [spline, setSpline] = useState<Vertex[]>([])
 
   //useRef
+  const canvas = useRef<HTMLDivElement>(null)
   const move = useRef<{ drawing: Drawing; x: number; y: number } | null>(null)
   const isDragged = useRef(false)
 
@@ -286,9 +288,16 @@ export default function Home() {
   return (
     <main aria-label="그림 편집기" className="workspace" onContextMenu={handleContextMenu}>
       {storageNotice && (
-        <p role="status" className="storage-notice">
-          {storageNotice}
-        </p>
+        <div className="storage-notice">
+          <p role="status">{storageNotice} 새로고침하기 전에 이 탭의 그림을 따로 저장할 수 있어요.</p>
+          <button
+            type="button"
+            className="tool-button"
+            onClick={() => canvas.current && downloadCanvasSvg(canvas.current)}
+          >
+            이 탭 그림을 SVG로 저장
+          </button>
+        </div>
       )}
       <TopToolBar grid={grid} toggleGrid={() => setGrid((enabled) => !enabled)} />
       <SideToolBar
@@ -298,6 +307,7 @@ export default function Home() {
         finishPath={() => addDrawingByVertexs('PATH')}
       />
       <div
+        ref={canvas}
         aria-label="그리기 캔버스"
         className={'canvas-paper' + (grid ? ' with-grid' : '') + (mode.type === 'SHAPE' ? ' cursor-crosshair' : '')}
         onPointerDown={handlePointerDown}
